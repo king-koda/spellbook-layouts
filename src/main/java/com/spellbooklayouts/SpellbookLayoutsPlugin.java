@@ -1,0 +1,587 @@
+package com.spellbooklayouts;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
+import java.awt.event.KeyEvent;
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.LinkedHashMap;
+import net.runelite.api.Client;
+import net.runelite.api.EnumComposition;
+import net.runelite.api.GameState;
+import net.runelite.api.EnumID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.api.ItemComposition;
+import net.runelite.api.ParamID;
+import net.runelite.api.events.ScriptCallbackEvent;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.api.widgets.WidgetPositionMode;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.input.KeyListener;
+import net.runelite.client.input.KeyManager;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+
+@PluginDescriptor(
+    name = "Spell Bound",
+    description = "Create spellbook layouts and switch between them with hotkeys",
+    tags = {"spellbook", "spells", "layouts"},
+    conflicts = {"Spellbook"},
+    enabledByDefault = false
+)
+public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
+{
+    private static final Logger LOG = Logger.getLogger(SpellbookLayoutsPlugin.class.getName());
+    private static final String CONFIG_GROUP = "spellbooklayouts";
+    private static final String LAYOUTS_KEY = "layouts";
+    private static final Type LAYOUTS_TYPE = new TypeToken<Map<Integer, BookLayouts>>() {}.getType();
+
+    @Inject private Client client;
+    @Inject private ClientThread clientThread;
+    @Inject private ConfigManager configManager;
+    @Inject private KeyManager keyManager;
+    @Inject private SpriteManager spriteManager;
+    @Inject private ClientToolbar clientToolbar;
+    @Inject private Gson gson;
+
+    // Layout editing and persistence run on the Swing thread.
+    private Map<Integer, BookLayouts> layoutsByBook = new HashMap<>();
+    private SpellbookLayoutsPanel panel;
+    private NavigationButton navigationButton;
+    private volatile int currentBook = -1;
+    private volatile boolean isRunning;
+    private volatile Map<Integer, SpellbookLayout> activeLayouts = Collections.emptyMap();
+    private volatile List<HotkeyBinding> hotkeyBindings = Collections.emptyList();
+    private int pressedKey;
+    private final List<Widget> hiddenWidgets = new ArrayList<>();
+    private final List<WidgetGeometry> positionedWidgets = new ArrayList<>();
+    private int gridRevision;
+    private boolean isGridTooLarge;
+    private volatile Map<Integer, String> currentSpellNames = Collections.emptyMap();
+    private volatile Map<Integer, Integer> currentSpellSprites = Collections.emptyMap();
+
+    @Override
+    protected void startUp()
+    {
+        isRunning = true;
+        loadLayouts();
+        publishLayouts();
+        keyManager.registerKeyListener(this);
+        SwingUtilities.invokeLater(() ->
+        {
+            if (!isRunning)
+            {
+                return;
+            }
+            panel = new SpellbookLayoutsPanel(this);
+            BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D graphics = icon.createGraphics();
+            graphics.setColor(new java.awt.Color(110, 75, 170));
+            graphics.fillRoundRect(2, 1, 12, 14, 3, 3);
+            graphics.setColor(new java.awt.Color(235, 215, 160));
+            graphics.drawLine(5, 5, 11, 5);
+            graphics.drawLine(5, 8, 11, 8);
+            graphics.dispose();
+            navigationButton = NavigationButton.builder().tooltip("Spell Bound")
+                .icon(icon).panel(panel).build();
+            clientToolbar.addNavigation(navigationButton);
+            panel.showBook(currentBook, currentSpellNames);
+        });
+        redrawSpellbook();
+    }
+
+    @Override
+    protected void shutDown()
+    {
+        isRunning = false;
+        keyManager.unregisterKeyListener(this);
+        activeLayouts = Collections.emptyMap();
+        hotkeyBindings = Collections.emptyList();
+        currentBook = -1;
+        currentSpellNames = Collections.emptyMap();
+        currentSpellSprites = Collections.emptyMap();
+        pressedKey = 0;
+        clientThread.invokeLater(() ->
+        {
+            restoreWidgetGeometry();
+            restoreHiddenWidgets();
+            redrawSpellbookOnClientThread();
+        });
+        SwingUtilities.invokeLater(() ->
+        {
+            if (navigationButton != null)
+            {
+                clientToolbar.removeNavigation(navigationButton);
+            }
+            navigationButton = null;
+            panel = null;
+        });
+    }
+
+    private void loadLayouts()
+    {
+        String savedLayouts = configManager.getConfiguration(CONFIG_GROUP, LAYOUTS_KEY);
+        if (savedLayouts == null)
+        {
+            layoutsByBook = new HashMap<>();
+            return;
+        }
+        try
+        {
+            Map<Integer, BookLayouts> loadedLayouts = gson.fromJson(savedLayouts, LAYOUTS_TYPE);
+            layoutsByBook = loadedLayouts == null ? new HashMap<>() : loadedLayouts;
+            for (BookLayouts book : layoutsByBook.values())
+            {
+                for (SpellbookLayout layout : book.layouts)
+                {
+                    if (layout.spellSizes == null)
+                    {
+                        layout.spellSizes = new HashMap<>();
+                    }
+                    if (layout.spellPositions == null)
+                    {
+                        layout.spellPositions = new HashMap<>();
+                    }
+                }
+            }
+        }
+        catch (JsonParseException exception)
+        {
+            LOG.log(Level.WARNING, "Could not read spellbook layouts", exception);
+            layoutsByBook = new HashMap<>();
+        }
+    }
+
+    BookLayouts getBookLayouts(int book)
+    {
+        return layoutsByBook.computeIfAbsent(book, ignored -> new BookLayouts());
+    }
+
+    int getCurrentBook()
+    {
+        return currentBook;
+    }
+
+    void saveLayouts()
+    {
+        configManager.setConfiguration(CONFIG_GROUP, LAYOUTS_KEY, gson.toJson(layoutsByBook, LAYOUTS_TYPE));
+        publishLayouts();
+        redrawSpellbook();
+    }
+
+    private void publishLayouts()
+    {
+        Map<Integer, SpellbookLayout> publishedLayouts = new HashMap<>();
+        List<HotkeyBinding> publishedBindings = new ArrayList<>();
+        layoutsByBook.forEach((book, bookLayouts) ->
+        {
+            SpellbookLayout activeLayout = bookLayouts.getActiveLayout();
+            if (activeLayout != null)
+            {
+                SpellbookLayout snapshot = activeLayout.copy(activeLayout.name);
+                snapshot.hiddenSpellIds.addAll(activeLayout.hiddenSpellIds);
+                publishedLayouts.put(book, snapshot);
+            }
+            for (int index = 0; index < bookLayouts.layouts.size(); index++)
+            {
+                SpellbookLayout layout = bookLayouts.layouts.get(index);
+                if (layout.hotkeyCode != 0)
+                {
+                    publishedBindings.add(new HotkeyBinding(book, index, layout.getHotkey()));
+                }
+            }
+        });
+        activeLayouts = publishedLayouts;
+        hotkeyBindings = publishedBindings;
+    }
+
+    @Subscribe(priority = -100)
+    public void onScriptCallbackEvent(ScriptCallbackEvent event)
+    {
+        if (!isRunning || !"spellbookSort".equals(event.getEventName()))
+        {
+            return;
+        }
+
+        int[] stack = client.getIntStack();
+        int stackSize = client.getIntStackSize();
+        if (stackSize < 3)
+        {
+            return;
+        }
+        int book = stack[stackSize - 3];
+        int[] spellIndexes = client.getArray(stack[stackSize - 2]);
+        int spellCount = stack[stackSize - 1];
+        EnumComposition spellbook = client.getEnum(book);
+        if (spellbook == null || spellIndexes == null || spellCount < 0 || spellCount > spellIndexes.length)
+        {
+            return;
+        }
+
+        Map<Integer, String> spellNames = new LinkedHashMap<>();
+        Map<Integer, Integer> spellSprites = new HashMap<>();
+        List<Integer> availableSpellIds = new ArrayList<>();
+        Map<Integer, Integer> indexesBySpell = new HashMap<>();
+        for (int index = 0; index < spellCount; index++)
+        {
+            int spellIndex = spellIndexes[index];
+            int spellId = spellbook.getIntValue(spellIndex);
+            ItemComposition spell = client.getItemDefinition(spellId);
+            if (spell == null)
+            {
+                return;
+            }
+            availableSpellIds.add(spellId);
+            indexesBySpell.put(spellId, spellIndex);
+            spellNames.put(spellId, spell.getStringValue(ParamID.SPELL_NAME));
+            int widgetId = spell.getIntValue(ParamID.SPELL_BUTTON);
+            int iconId = SpellIconIds.getIconId(widgetId);
+            if (iconId >= 0)
+            {
+                spellSprites.put(spellId, iconId);
+            }
+            else
+            {
+                Widget widget = client.getWidget(widgetId);
+                if (widget != null && widget.getSpriteId() > 0)
+                {
+                    spellSprites.put(spellId, widget.getSpriteId());
+                }
+            }
+        }
+
+        gridRevision++;
+        restoreWidgetGeometry();
+        restoreHiddenWidgets();
+        if (currentBook != book || !currentSpellNames.equals(spellNames))
+        {
+            currentSpellNames = spellNames;
+            currentSpellSprites = spellSprites;
+            currentBook = book;
+            SwingUtilities.invokeLater(() ->
+            {
+                if (isRunning && currentBook == book && panel != null)
+                {
+                    panel.showBook(book, spellNames);
+                }
+            });
+        }
+
+        SpellbookLayout layout = activeLayouts.get(book);
+        if (layout == null)
+        {
+            updateGridWarning(false);
+            return;
+        }
+
+        List<Integer> visibleSpells = layout.orderVisibleSpells(availableSpellIds);
+        for (int spellId : availableSpellIds)
+        {
+            if (!layout.hiddenSpellIds.contains(spellId))
+            {
+                continue;
+            }
+            ItemComposition spell = client.getItemDefinition(spellId);
+            Widget widget = client.getWidget(spell.getIntValue(ParamID.SPELL_BUTTON));
+            if (widget != null && !widget.isSelfHidden())
+            {
+                hiddenWidgets.add(widget);
+                widget.setHidden(true);
+            }
+        }
+        for (int index = 0; index < visibleSpells.size(); index++)
+        {
+            spellIndexes[index] = indexesBySpell.get(visibleSpells.get(index));
+        }
+        stack[stackSize - 1] = visibleSpells.size();
+        if (visibleSpells.isEmpty())
+        {
+            updateGridWarning(false);
+            return;
+        }
+        int revision = gridRevision;
+        Map<Integer, Integer> positions = layout.getVisiblePositions(availableSpellIds);
+        clientThread.invokeLater(() ->
+        {
+            if (isRunning && revision == gridRevision && activeLayouts.get(book) == layout)
+            {
+                positionSpellGrid(visibleSpells, layout, positions);
+            }
+        });
+    }
+
+    void loadSpellIcons(int book)
+    {
+        if (book != currentBook)
+        {
+            return;
+        }
+        Map<Integer, Integer> sprites = currentSpellSprites;
+        sprites.forEach((spellId, spriteId) ->
+            spriteManager.getSpriteAsync(spriteId, 0, image ->
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (isRunning && panel != null && currentBook == book)
+                    {
+                        panel.setSpellIcon(book, spellId, image);
+                    }
+                })));
+    }
+
+    private void positionSpellGrid(List<Integer> spellIds, SpellbookLayout layout, Map<Integer, Integer> positions)
+    {
+        List<Widget> widgets = new ArrayList<>();
+        Widget parent = null;
+        for (int spellId : spellIds)
+        {
+            ItemComposition spell = client.getItemDefinition(spellId);
+            if (spell == null)
+            {
+                return;
+            }
+            Widget widget = client.getWidget(spell.getIntValue(ParamID.SPELL_BUTTON));
+            if (widget == null || widget.getWidth() <= 0 || widget.getHeight() <= 0)
+            {
+                return;
+            }
+            Widget widgetParent = widget.getParent();
+            if (widgetParent == null || (parent != null && parent.getId() != widgetParent.getId()))
+            {
+                return;
+            }
+            parent = widgetParent;
+            widgets.add(widget);
+
+        }
+
+        int cellSize = Math.min(parent.getWidth() / SpellbookLayout.GRID_COLUMNS,
+            parent.getHeight() / SpellbookLayout.GRID_ROWS);
+        if (cellSize <= 0 || positions.size() != spellIds.size())
+        {
+            updateGridWarning(true);
+            return;
+        }
+        for (int index = 0; index < spellIds.size(); index++)
+        {
+            int spellId = spellIds.get(index);
+            int position = positions.get(spellId);
+            int span = layout.getCellSpan(spellId);
+            if ((position / SpellbookLayout.GRID_COLUMNS + span) * cellSize > parent.getHeight())
+            {
+                updateGridWarning(true);
+                return;
+            }
+        }
+        updateGridWarning(false);
+        int left = (parent.getWidth() - cellSize * SpellbookLayout.GRID_COLUMNS) / 2;
+        int top = (parent.getHeight() - cellSize * SpellbookLayout.GRID_ROWS) / 2;
+
+        for (int index = 0; index < widgets.size(); index++)
+        {
+            int spellId = spellIds.get(index);
+            Widget widget = widgets.get(index);
+            positionedWidgets.add(new WidgetGeometry(widget));
+            int position = positions.get(spellId);
+            int span = layout.getCellSpan(spellId);
+            int insetX = (span * cellSize - widget.getWidth()) / 2;
+            int insetY = (span * cellSize - widget.getHeight()) / 2;
+            widget.setPos(left + position % SpellbookLayout.GRID_COLUMNS * cellSize + insetX,
+                top + position / SpellbookLayout.GRID_COLUMNS * cellSize + insetY,
+                WidgetPositionMode.ABSOLUTE_LEFT, WidgetPositionMode.ABSOLUTE_TOP);
+            widget.revalidate();
+        }
+    }
+
+    private void updateGridWarning(boolean isTooLarge)
+    {
+        if (isGridTooLarge == isTooLarge)
+        {
+            return;
+        }
+        isGridTooLarge = isTooLarge;
+        SwingUtilities.invokeLater(() ->
+        {
+            if (panel != null)
+            {
+                panel.showSizeWarning(isTooLarge);
+            }
+        });
+    }
+
+    private void restoreWidgetGeometry()
+    {
+        for (WidgetGeometry geometry : positionedWidgets)
+        {
+            geometry.restore();
+        }
+        positionedWidgets.clear();
+    }
+
+    private static final class WidgetGeometry
+    {
+        private final Widget widget;
+        private final int x;
+        private final int y;
+        private final int xMode;
+        private final int yMode;
+
+        private WidgetGeometry(Widget widget)
+        {
+            this.widget = widget;
+            x = widget.getOriginalX();
+            y = widget.getOriginalY();
+            xMode = widget.getXPositionMode();
+            yMode = widget.getYPositionMode();
+        }
+
+        private void restore()
+        {
+            widget.setPos(x, y, xMode, yMode);
+            widget.revalidate();
+        }
+    }
+
+    private void restoreHiddenWidgets()
+    {
+        for (Widget widget : hiddenWidgets)
+        {
+            widget.setHidden(false);
+        }
+        hiddenWidgets.clear();
+    }
+
+    private void redrawSpellbook()
+    {
+        clientThread.invokeLater(this::redrawSpellbookOnClientThread);
+    }
+
+    private void redrawSpellbookOnClientThread()
+    {
+        Widget spellbook = client.getWidget(InterfaceID.MagicSpellbook.UNIVERSE);
+        if (spellbook == null)
+        {
+            return;
+        }
+        Object[] listener = spellbook.getOnInvTransmitListener();
+        if (listener != null)
+        {
+            client.createScriptEventBuilder(listener).setSource(spellbook).build().run();
+        }
+    }
+
+    @Subscribe
+    public void onProfileChanged(ProfileChanged event)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (!isRunning)
+            {
+                return;
+            }
+            loadLayouts();
+            publishLayouts();
+            if (panel != null)
+            {
+                panel.refresh();
+            }
+            redrawSpellbook();
+        });
+    }
+
+    @Override
+    public void keyPressed(KeyEvent event)
+    {
+        if (!isRunning || client.getGameState() != GameState.LOGGED_IN || pressedKey == event.getKeyCode())
+        {
+            return;
+        }
+        if (client.getVarcIntValue(net.runelite.api.VarClientInt.INPUT_TYPE) != 0)
+        {
+            return;
+        }
+        EnumComposition spellbooks = client.getEnum(EnumID.SPELLBOOKS_SUB);
+        if (spellbooks == null)
+        {
+            return;
+        }
+        int book = spellbooks.getIntValue(client.getVarbitValue(VarbitID.SPELLBOOK_SUBLIST));
+        for (HotkeyBinding binding : hotkeyBindings)
+        {
+            if (binding.book == book && binding.hotkey.matches(event))
+            {
+                pressedKey = event.getKeyCode();
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (!isRunning)
+                    {
+                        return;
+                    }
+                    BookLayouts bookLayouts = getBookLayouts(book);
+                    if (binding.layoutIndex >= bookLayouts.layouts.size())
+                    {
+                        return;
+                    }
+                    bookLayouts.activeLayoutIndex = binding.layoutIndex;
+                    saveLayouts();
+                    if (panel != null)
+                    {
+                        panel.refresh();
+                    }
+                });
+                return;
+            }
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent event)
+    {
+        if (pressedKey == event.getKeyCode())
+        {
+            pressedKey = 0;
+        }
+    }
+
+    @Override
+    public void keyTyped(KeyEvent event)
+    {
+    }
+
+    @Override
+    public void focusLost()
+    {
+        pressedKey = 0;
+    }
+
+    private static final class HotkeyBinding
+    {
+        private final int book;
+        private final int layoutIndex;
+        private final net.runelite.client.config.Keybind hotkey;
+
+        private HotkeyBinding(int book, int layoutIndex, net.runelite.client.config.Keybind hotkey)
+        {
+            this.book = book;
+            this.layoutIndex = layoutIndex;
+            this.hotkey = hotkey;
+        }
+    }
+}
