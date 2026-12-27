@@ -2,6 +2,10 @@
 
 Create independent spell orders and visibility settings for each spellbook. Assign
 an optional hotkey to each layout to activate it while using that spellbook.
+Shrink teleports, enlarge frequently used utility spells like Telekinetic Grab
+and High Level Alchemy, and group related spells together. Arrange the spellbook
+to match your habits and make the spells you want easier to click, helping reduce
+misclicks.
 
 ## Using the plugin
 
