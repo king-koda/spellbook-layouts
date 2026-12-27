@@ -11,21 +11,21 @@ an optional hotkey to each layout to activate it while using that spellbook.
    sidebar.
 3. Select **New** and name the layout. Use **Current** to choose a layout,
    **Apply** to activate it, or **Manage** to rename, duplicate, or delete
-   layouts. Right-click a game spell and choose **Spellbook layouts > Default**
-   to return to the native spell order.
+   layouts.
 4. In **Spellbook**, use **Layout** to edit the visible grid. Right-click and
    drag spells to move or swap them; right-click without dragging to hide one.
    Select **Clear all** below the grid to empty the layout, then open the
    **Library** tab to add spells one at a time. **Add all** restores every
    available spell.
 5. In **Layout**, click a spell and scroll up or down to resize it in the active
-   spellbook layout. You can also use **Spell size (%)** below the tabs. Larger
-   spells need empty space.
+   spellbook layout. The **Spell size (%)** control is at the top of this view,
+   just below the Layout and Library tabs. Larger spells need empty space.
 6. Select the **Hotkey** button and press the desired key combination. Press
    **Escape** while capturing to clear it. Hotkeys activate their assigned
    layout for the current spellbook.
-7. To switch layouts from the game interface, right-click the Magic tab or a
-   spell and choose **Spellbook layouts**, then select the layout or **Default**.
+7. To switch layouts or return to the native spell order from the game
+   interface, right-click the Magic tab or a spell and choose **Spellbook
+   layouts**, then select a layout or **Default**.
 
 Edits to the active layout appear immediately. Use **Manage** to make
 variations, such as a combat layout with teleports hidden.
