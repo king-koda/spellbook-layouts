@@ -16,8 +16,8 @@ misclicks.
 3. Select **New** and name the layout. Use **Current** to choose a layout,
    **Apply** to activate it, or **Manage** to rename, duplicate, or delete
    layouts.
-4. In **Spellbook**, use **Layout** to edit the visible grid. Right-click and
-   drag spells to move or swap them; right-click without dragging to hide one.
+4. In **Spellbook**, use **Layout** to edit the visible grid. Click and hold a
+   spell while dragging to move or swap it; right-click a spell to hide it.
    Select **Clear all** below the grid to empty the layout, then open the
    **Library** tab to add spells one at a time. **Add all** restores every
    available spell.

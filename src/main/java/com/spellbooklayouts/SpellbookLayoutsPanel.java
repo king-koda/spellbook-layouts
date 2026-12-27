@@ -49,8 +49,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
     private final JComboBox<Integer> spellSize = new JComboBox<>(new Integer[] {75, 100, 125, 150, 200});
     private final JLabel sizeWarning = new JLabel(" ");
     private final JButton hotkeyButton = new JButton("Hotkey: None");
-    private final JLabel dragInstructions = new JLabel("Right-click to drag");
-    private final JLabel resizeInstructions = new JLabel("Scroll to resize");
+    private final JLabel spellbookInstructions = new JLabel();
     private int book = -1;
     private Map<Integer, String> spellNames = Collections.emptyMap();
     private List<Integer> displayedSpellIds = new ArrayList<>();
@@ -150,11 +149,8 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellbookSection.add(editorTabs, BorderLayout.NORTH);
         spellbookSection.add(spellbookViews, BorderLayout.CENTER);
 
-        JPanel spellControls = new JPanel(new GridLayout(0, 1, 0, 3));
-        JPanel instructionRow = new JPanel(new BorderLayout());
-        instructionRow.add(dragInstructions, BorderLayout.WEST);
-        instructionRow.add(resizeInstructions, BorderLayout.EAST);
-        spellControls.add(instructionRow);
+        JPanel spellControls = new JPanel(new GridLayout(1, 1));
+        spellControls.add(spellbookInstructions);
         spellbookSection.add(spellControls, BorderLayout.SOUTH);
         add(spellbookSection, BorderLayout.CENTER);
 
@@ -223,8 +219,9 @@ final class SpellbookLayoutsPanel extends PluginPanel
         layoutTab.setSelected(!isLibrarySelected);
         libraryTab.setSelected(isLibrarySelected);
         spellbookCards.show(spellbookViews, isLibrarySelected ? "library" : "layout");
-        dragInstructions.setText(isLibrarySelected ? "Click a spell to add" : "Right-click to drag");
-        resizeInstructions.setText(isLibrarySelected ? "" : "Scroll to resize");
+        spellbookInstructions.setText(isLibrarySelected
+            ? "<html>Click a spell to add</html>"
+            : "<html>Click and hold to move or swap<br>Right-click to hide<br>Scroll to resize</html>");
         refreshSpellSize();
     }
 
