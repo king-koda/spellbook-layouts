@@ -18,8 +18,9 @@ an optional hotkey to each layout to activate it while using that spellbook.
    Select **Clear all** below the grid to empty the layout, then open the
    **Library** tab to add spells one at a time. **Add all** restores every
    available spell.
-5. Click a spell and scroll up or down to resize it in the active spellbook
-   layout. You can also use **Spell size (%)**. Larger spells need empty space.
+5. In **Layout**, click a spell and scroll up or down to resize it in the active
+   spellbook layout. You can also use **Spell size (%)** below the tabs. Larger
+   spells need empty space.
 6. Select the **Hotkey** button and press the desired key combination. Press
    **Escape** while capturing to clear it. Hotkeys activate their assigned
    layout for the current spellbook.
