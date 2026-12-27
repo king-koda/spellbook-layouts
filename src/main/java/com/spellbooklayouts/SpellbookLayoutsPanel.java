@@ -35,6 +35,8 @@ import net.runelite.client.util.ImageUtil;
 
 final class SpellbookLayoutsPanel extends PluginPanel
 {
+    private static final int SPELLBOOK_ACTION_GAP = 4;
+
     private final SpellbookLayoutsPlugin plugin;
     private final JComboBox<String> layouts = new JComboBox<>();
     private final SpellGridEditor spellGrid;
@@ -112,14 +114,22 @@ final class SpellbookLayoutsPanel extends PluginPanel
 
         JPanel layoutEditor = new JPanel();
         layoutEditor.setLayout(new BoxLayout(layoutEditor, BoxLayout.Y_AXIS));
+        JPanel sizeControl = new JPanel(new GridLayout(1, 2, 3, 3));
+        sizeControl.add(new JLabel("Spell size %"));
+        spellSize.setToolTipText("Sets this spell's size in the active spellbook layout.");
+        sizeControl.add(spellSize);
+        layoutEditor.add(sizeControl);
+        layoutEditor.add(sizeWarning);
+        layoutEditor.add(javax.swing.Box.createVerticalStrut(SPELLBOOK_ACTION_GAP));
         JScrollPane layoutScrollPane = new JScrollPane(spellGrid);
         layoutScrollPane.setPreferredSize(new Dimension(220, 330));
         layoutScrollPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
         layoutEditor.add(layoutScrollPane);
         JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         addButton(layoutFooter, "Clear all", this::clearAllSpells);
+        layoutEditor.add(javax.swing.Box.createVerticalStrut(SPELLBOOK_ACTION_GAP));
         layoutEditor.add(layoutFooter);
-        JPanel libraryEditor = new JPanel(new BorderLayout(0, 4));
+        JPanel libraryEditor = new JPanel(new BorderLayout(0, SPELLBOOK_ACTION_GAP));
         librarySearch.setToolTipText("Search disabled spells");
         librarySearch.putClientProperty("JTextField.placeholderText", "Search spells");
         libraryEditor.add(librarySearch, BorderLayout.NORTH);
@@ -141,12 +151,6 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellbookSection.add(spellbookViews, BorderLayout.CENTER);
 
         JPanel spellControls = new JPanel(new GridLayout(0, 1, 0, 3));
-        JPanel sizeControl = new JPanel(new GridLayout(1, 2, 3, 3));
-        sizeControl.add(new JLabel("Spell size %"));
-        spellSize.setToolTipText("Sets this spell's size in the active spellbook layout.");
-        sizeControl.add(spellSize);
-        spellControls.add(sizeControl);
-        spellControls.add(sizeWarning);
         JPanel instructionRow = new JPanel(new BorderLayout());
         instructionRow.add(dragInstructions, BorderLayout.WEST);
         instructionRow.add(resizeInstructions, BorderLayout.EAST);
