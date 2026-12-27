@@ -121,15 +121,15 @@ final class SpellbookLayoutsPanel extends PluginPanel
         });
         JPanel spellControls = new JPanel(new GridLayout(0, 1, 0, 4));
         JPanel sizeControl = new JPanel(new GridLayout(1, 2, 3, 3));
-        sizeControl.add(new JLabel("Preview size (%)"));
-        spellSize.setToolTipText("Editor preview only. In-game icons retain their native size.");
+        sizeControl.add(new JLabel("Spell size (%)"));
+        spellSize.setToolTipText("Sets this spell's size in the active spellbook layout.");
         sizeControl.add(spellSize);
         spellControls.add(sizeControl);
         spellControls.add(sizeWarning);
-        JLabel instructions = new JLabel("Drag · Right-click · Scroll for preview size");
+        JLabel instructions = new JLabel("Drag · Right-click · Scroll to resize");
         spellControls.add(instructions);
         editorTabs.addChangeListener(event -> instructions.setText(editorTabs.getSelectedIndex() == 0
-            ? "Drag · Right-click · Scroll for preview size" : "Click a spell to add it"));
+            ? "Drag · Right-click · Scroll to resize" : "Click a spell to add it"));
         add(spellControls, BorderLayout.SOUTH);
         spellSize.addActionListener(event -> updateSpellSize());
         editorTabs.addChangeListener(event -> refreshSpellSize());

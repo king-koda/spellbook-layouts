@@ -15,9 +15,8 @@ an optional hotkey to each layout to activate it while using that spellbook.
 4. Select **Clear all** to start with an empty layout. In **Library**, search
    for spells and click each icon to add it in order. **Add all** restores all
    available spells. Disabled spells remain available in the library.
-5. Click a spell and scroll up or down to change its editor preview size.
-   You can also use **Preview size (%)**. Larger previews need empty space.
-   In-game spell icons retain their native size.
+5. Click a spell and scroll up or down to resize it in the active spellbook
+   layout. You can also use **Spell size (%)**. Larger spells need empty space.
 6. Select **Apply** to activate the layout. Edits to the active layout appear
    immediately.
 7. Select **Set hotkey** and press the desired key combination. Hotkeys activate
@@ -27,8 +26,11 @@ Use **Manage** and **Duplicate** to make variations, such as a combat layout wit
 hidden. **Default** restores the native layout for the current spellbook.
 Layouts and hotkeys are saved in the RuneLite configuration profile.
 
+Live spell resizing is included for review despite Jagex guidance prohibiting
+spellbook resizing. It may be rejected and can put accounts at risk.
+
 Layouts use a seven-column, ten-row grid. Dragging and hiding spells preserves
-other spell positions. Preview sizes over 125% reserve a two-by-two area in the editor. The editor rejects moves and size changes that collide or leave the grid.
+other spell positions. Spell sizes over 125% reserve a two-by-two area in the layout. The editor rejects moves and size changes that collide or leave the grid.
 
 The game uses RuneLite's spellbook sorting callback and widget positioning.
 If the grid cannot fit the current game interface, the plugin shows a warning

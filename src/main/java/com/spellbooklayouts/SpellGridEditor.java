@@ -258,7 +258,7 @@ final class SpellGridEditor extends JComponent implements Scrollable
             return null;
         }
         String name = spellNames.getOrDefault(spell, "Spell " + spell);
-        return name + (positions != null ? " · Click and scroll for preview size" : " · Click to add");
+        return name + (positions != null ? " · Click and scroll to resize" : " · Click to add");
     }
 
     private Integer spellAt(Point point)

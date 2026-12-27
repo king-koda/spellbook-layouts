@@ -398,7 +398,13 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         {
             int spellId = spellIds.get(index);
             Widget widget = widgets.get(index);
-            positionedWidgets.add(new WidgetGeometry(widget));
+            WidgetGeometry originalGeometry = new WidgetGeometry(widget);
+            positionedWidgets.add(originalGeometry);
+            int sizePercentage = layout.getSpellSize(spellId);
+            widget.setOriginalWidth(scaleWidgetDimension(originalGeometry.originalWidth, sizePercentage));
+            widget.setOriginalHeight(scaleWidgetDimension(originalGeometry.originalHeight, sizePercentage));
+            widget.revalidate();
+
             int position = positions.get(spellId);
             int span = layout.getCellSpan(spellId);
             int insetX = (span * cellSize - widget.getWidth()) / 2;
@@ -408,6 +414,11 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
                 WidgetPositionMode.ABSOLUTE_LEFT, WidgetPositionMode.ABSOLUTE_TOP);
             widget.revalidate();
         }
+    }
+
+    private static int scaleWidgetDimension(int originalDimension, int sizePercentage)
+    {
+        return Math.max(1, originalDimension * sizePercentage / 100);
     }
 
     private void updateGridWarning(boolean isTooLarge)
@@ -442,6 +453,8 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         private final int y;
         private final int xMode;
         private final int yMode;
+        private final int originalWidth;
+        private final int originalHeight;
 
         private WidgetGeometry(Widget widget)
         {
@@ -450,11 +463,15 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
             y = widget.getOriginalY();
             xMode = widget.getXPositionMode();
             yMode = widget.getYPositionMode();
+            originalWidth = widget.getOriginalWidth();
+            originalHeight = widget.getOriginalHeight();
         }
 
         private void restore()
         {
             widget.setPos(x, y, xMode, yMode);
+            widget.setOriginalWidth(originalWidth);
+            widget.setOriginalHeight(originalHeight);
             widget.revalidate();
         }
     }
