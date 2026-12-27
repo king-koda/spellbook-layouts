@@ -12,7 +12,7 @@ misclicks.
 <img width="242" height="695" alt="image" src="https://github.com/user-attachments/assets/0f48db16-ee03-47f3-9ae1-2a3e476b41a3" />
 <img width="242" height="695" alt="image" src="https://github.com/user-attachments/assets/2e928695-c562-42bb-9ddb-e96e6943e1ac" />
 <img width="243" height="340" alt="image" src="https://github.com/user-attachments/assets/1ad36874-a9ff-496d-b1b9-1724990af3b0" />
-<img width="256" height="342" alt="image" src="https://github.com/user-attachments/assets/3a1eb1cd-e2b0-4ecc-912d-e4040621cabd" />
+<img width="510" height="679" alt="image" src="https://github.com/user-attachments/assets/e15cdd2d-e631-443d-9a36-4d76de587769" />
 
 ## Using the plugin
 
