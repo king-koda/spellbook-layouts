@@ -35,9 +35,6 @@ Edits to the active layout appear immediately. Use **Manage** to make
 variations, such as a combat layout with teleports hidden.
 Layouts and hotkeys are saved in the RuneLite configuration profile.
 
-Live spell resizing is included for review despite Jagex guidance prohibiting
-spellbook resizing. It may be rejected and can put accounts at risk.
-
 Layouts use a seven-column, ten-row grid. Dragging and hiding spells preserves
 other spell positions. Spell sizes over 125% reserve a two-by-two area in the layout. The editor rejects moves and size changes that collide or leave the grid.
 
