@@ -2,8 +2,10 @@ package com.spellbooklayouts;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
 import java.awt.GridLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -16,6 +18,7 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -49,7 +52,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
     private final JComboBox<Integer> spellSize = new JComboBox<>(new Integer[] {75, 100, 125, 150, 200});
     private final JLabel sizeWarning = new JLabel(" ");
     private final JButton hotkeyButton = new JButton("Hotkey: None");
-    private final JLabel spellbookInstructions = new JLabel();
+    private final JPanel spellbookInstructions = new JPanel(new GridLayout(0, 1));
     private int book = -1;
     private Map<Integer, String> spellNames = Collections.emptyMap();
     private List<Integer> displayedSpellIds = new ArrayList<>();
@@ -150,7 +153,6 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellbookSection.add(spellbookViews, BorderLayout.CENTER);
 
         JPanel spellControls = new JPanel(new GridLayout(1, 1));
-        spellbookInstructions.setHorizontalAlignment(SwingConstants.CENTER);
         spellbookInstructions.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
         spellControls.add(spellbookInstructions);
         spellbookSection.add(spellControls, BorderLayout.SOUTH);
@@ -221,11 +223,27 @@ final class SpellbookLayoutsPanel extends PluginPanel
         layoutTab.setSelected(!isLibrarySelected);
         libraryTab.setSelected(isLibrarySelected);
         spellbookCards.show(spellbookViews, isLibrarySelected ? "library" : "layout");
-        spellbookInstructions.setText(isLibrarySelected
-            ? "<html><center>&bull;&nbsp;&nbsp;Click a spell to add</center></html>"
-            : "<html><center>&bull;&nbsp;&nbsp;Click and hold to move or swap<br>"
-                + "&bull;&nbsp;&nbsp;Right-click to hide<br>&bull;&nbsp;&nbsp;Scroll to resize</center></html>");
+        spellbookInstructions.removeAll();
+        if (isLibrarySelected)
+        {
+            spellbookInstructions.add(createInstructionLabel("Click a spell to add"));
+        }
+        else
+        {
+            spellbookInstructions.add(createInstructionLabel("Click and hold to move or swap"));
+            spellbookInstructions.add(createInstructionLabel("Right-click to hide"));
+            spellbookInstructions.add(createInstructionLabel("Scroll to resize"));
+        }
+        spellbookInstructions.revalidate();
+        spellbookInstructions.repaint();
         refreshSpellSize();
+    }
+
+    private JLabel createInstructionLabel(String instruction)
+    {
+        JLabel label = new JLabel(instruction, new InstructionBulletIcon(), SwingConstants.CENTER);
+        label.setIconTextGap(8);
+        return label;
     }
 
     private void addButton(JPanel parent, String name, Runnable action)
@@ -240,6 +258,31 @@ final class SpellbookLayoutsPanel extends PluginPanel
         javax.swing.JMenuItem item = new javax.swing.JMenuItem(name);
         item.addActionListener(event -> action.run());
         menu.add(item);
+    }
+
+    private static final class InstructionBulletIcon implements Icon
+    {
+        private static final int BULLET_SIZE = 5;
+
+        @Override
+        public void paintIcon(Component component, Graphics graphics, int x, int y)
+        {
+            graphics.setColor(component.getForeground());
+            int bulletY = y + (getIconHeight() - BULLET_SIZE) / 2;
+            graphics.fillOval(x, bulletY, BULLET_SIZE, BULLET_SIZE);
+        }
+
+        @Override
+        public int getIconWidth()
+        {
+            return BULLET_SIZE;
+        }
+
+        @Override
+        public int getIconHeight()
+        {
+            return BULLET_SIZE;
+        }
     }
 
     void showSizeWarning(boolean isGridTooLarge)
