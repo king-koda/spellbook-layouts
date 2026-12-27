@@ -49,6 +49,7 @@ final class SpellGridEditor extends JComponent implements Scrollable
     private Integer draggedSpell;
     private Point dragStart;
     private Point dragPosition;
+    private boolean isRightClickPressed;
     private int lastWidth;
     private String emptyMessage = "";
     private Map<Integer, Integer> positions;
@@ -97,11 +98,14 @@ final class SpellGridEditor extends JComponent implements Scrollable
                 repaint();
                 if (SwingUtilities.isRightMouseButton(event))
                 {
-                    onToggle.accept(spell);
+                    isRightClickPressed = true;
+                    draggedSpell = spell;
+                    dragStart = event.getPoint();
                     return;
                 }
                 if (SwingUtilities.isLeftMouseButton(event))
                 {
+                    isRightClickPressed = false;
                     draggedSpell = spell;
                     dragStart = event.getPoint();
                 }
@@ -136,6 +140,10 @@ final class SpellGridEditor extends JComponent implements Scrollable
                         onMove.accept(draggedSpell, destination);
                     }
                 }
+                else if (isRightClickPressed && draggedSpell != null)
+                {
+                    onToggle.accept(draggedSpell);
+                }
                 else if (draggedSpell != null && draggedSpell.equals(destination))
                 {
                     onClick.accept(draggedSpell);
@@ -143,6 +151,7 @@ final class SpellGridEditor extends JComponent implements Scrollable
                 draggedSpell = null;
                 dragStart = null;
                 dragPosition = null;
+                isRightClickPressed = false;
                 repaint();
             }
         };
@@ -258,7 +267,7 @@ final class SpellGridEditor extends JComponent implements Scrollable
             return null;
         }
         String name = spellNames.getOrDefault(spell, "Spell " + spell);
-        return name + (positions != null ? " · Click and scroll to resize" : " · Click to add");
+        return name + (positions != null ? " · Drag to move/swap · Right-click to hide or drag · Scroll to resize" : " · Click to add");
     }
 
     private Integer spellAt(Point point)

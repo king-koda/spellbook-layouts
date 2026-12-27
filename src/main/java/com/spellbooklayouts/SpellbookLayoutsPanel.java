@@ -2,6 +2,7 @@ package com.spellbooklayouts;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.FlowLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -77,16 +78,18 @@ final class SpellbookLayoutsPanel extends PluginPanel
         header.add(hotkey);
         JPanel hotkeyActions = new JPanel(new GridLayout(1, 2, 3, 3));
         addButton(hotkeyActions, "Set hotkey", this::setHotkey);
-        addButton(hotkeyActions, "Clear", this::clearHotkey);
+        addButton(hotkeyActions, "Remove hotkey", this::clearHotkey);
         header.add(hotkeyActions);
         add(header, BorderLayout.NORTH);
 
         JPanel layoutEditor = new JPanel(new BorderLayout(0, 4));
-        JPanel layoutTools = new JPanel(new GridLayout(1, 2, 3, 3));
-        addButton(layoutTools, "Clear all", this::clearAllSpells);
+        JPanel layoutTools = new JPanel(new GridLayout(1, 1, 3, 3));
         addButton(layoutTools, "Add spells", () -> editorTabs.setSelectedIndex(1));
         layoutEditor.add(layoutTools, BorderLayout.NORTH);
         layoutEditor.add(new JScrollPane(spellGrid), BorderLayout.CENTER);
+        JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        addButton(layoutFooter, "Clear all", this::clearAllSpells);
+        layoutEditor.add(layoutFooter, BorderLayout.SOUTH);
         JPanel libraryEditor = new JPanel(new BorderLayout(0, 4));
         librarySearch.setToolTipText("Search disabled spells");
         librarySearch.putClientProperty("JTextField.placeholderText", "Search spells");
@@ -126,10 +129,10 @@ final class SpellbookLayoutsPanel extends PluginPanel
         sizeControl.add(spellSize);
         spellControls.add(sizeControl);
         spellControls.add(sizeWarning);
-        JLabel instructions = new JLabel("Drag · Right-click · Scroll to resize");
+        JLabel instructions = new JLabel("Right-click to drag · Scroll to resize");
         spellControls.add(instructions);
         editorTabs.addChangeListener(event -> instructions.setText(editorTabs.getSelectedIndex() == 0
-            ? "Drag · Right-click · Scroll to resize" : "Click a spell to add it"));
+            ? "Right-click to drag · Scroll to resize" : "Click a spell to add it"));
         add(spellControls, BorderLayout.SOUTH);
         spellSize.addActionListener(event -> updateSpellSize());
         editorTabs.addChangeListener(event -> refreshSpellSize());
@@ -485,6 +488,14 @@ final class SpellbookLayoutsPanel extends PluginPanel
         {
             return;
         }
+        int confirmation = JOptionPane.showConfirmDialog(this,
+            "Remove every spell from this layout? You can add spells again from Library.",
+            "Clear all spells?", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirmation != JOptionPane.OK_OPTION)
+        {
+            return;
+        }
+
         layout.hideAllSpells(new ArrayList<>(spellNames.keySet()));
         plugin.saveLayouts();
         refreshSpells();

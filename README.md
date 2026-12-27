@@ -1,20 +1,20 @@
-# Spell Bound
+# Spellbook Layouts
 
 Create independent spell orders and visibility settings for each spellbook. Assign
 an optional hotkey to each layout to activate it while using that spellbook.
 
 ## Using the plugin
 
-1. Enable Spell Bound in RuneLite. Disable the built-in Spellbook plugin
+1. Enable Spellbook Layouts in RuneLite. Disable the built-in Spellbook plugin
    while using it, since both control the same spell grid.
-2. Open the spellbook you want to configure, then open the Spell Bound
+2. Open the spellbook you want to configure, then open the Spellbook Layouts
    sidebar.
 3. Select **New** and name the layout. Drag icons to any empty grid cell in
    **Layout**. Dropping onto another spell swaps them when both fit. Empty cells
    remain empty. Right-click an icon to disable it.
-4. Select **Clear all** to start with an empty layout. In **Library**, search
-   for spells and click each icon to add it in order. **Add all** restores all
-   available spells. Disabled spells remain available in the library.
+4. Select **Clear all** below the grid to start over. Confirm the action, then
+   use **Add spells** and search the **Library** to add spells individually.
+   **Add all** restores every available spell.
 5. Click a spell and scroll up or down to resize it in the active spellbook
    layout. You can also use **Spell size (%)**. Larger spells need empty space.
 6. Select **Apply** to activate the layout. Edits to the active layout appear

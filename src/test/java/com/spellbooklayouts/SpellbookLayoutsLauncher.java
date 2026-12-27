@@ -16,7 +16,7 @@ public final class SpellbookLayoutsLauncher
         ExternalPluginManager.loadBuiltin(SpellbookLayoutsPlugin.class);
         RuneLite.main(args);
         enableDevelopmentPlugin(SpellbookLayoutsPlugin.class);
-        setDevelopmentClientTitle("Spell Bound");
+        setDevelopmentClientTitle("Spellbook Layouts");
     }
 
 

@@ -39,9 +39,10 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.ImageUtil;
 
 @PluginDescriptor(
-    name = "Spell Bound",
+    name = "Spellbook Layouts",
     description = "Create spellbook layouts and switch between them with hotkeys",
     tags = {"spellbook", "spells", "layouts"},
     conflicts = {"Spellbook"},
@@ -52,6 +53,7 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     private static final Logger LOG = Logger.getLogger(SpellbookLayoutsPlugin.class.getName());
     private static final String CONFIG_GROUP = "spellbooklayouts";
     private static final String LAYOUTS_KEY = "layouts";
+    private static final int NAVIGATION_ICON_SIZE = 24;
     private static final Type LAYOUTS_TYPE = new TypeToken<Map<Integer, BookLayouts>>() {}.getType();
 
     @Inject private Client client;
@@ -92,20 +94,33 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
                 return;
             }
             panel = new SpellbookLayoutsPanel(this);
-            BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D graphics = icon.createGraphics();
-            graphics.setColor(new java.awt.Color(110, 75, 170));
-            graphics.fillRoundRect(2, 1, 12, 14, 3, 3);
-            graphics.setColor(new java.awt.Color(235, 215, 160));
-            graphics.drawLine(5, 5, 11, 5);
-            graphics.drawLine(5, 8, 11, 8);
-            graphics.dispose();
-            navigationButton = NavigationButton.builder().tooltip("Spell Bound")
+            BufferedImage icon = ImageUtil.loadImageResource(
+                SpellbookLayoutsPlugin.class,
+                "/com/spellbooklayouts/icon.png");
+            if (icon == null)
+            {
+                icon = createFallbackNavigationIcon();
+            }
+            navigationButton = NavigationButton.builder().tooltip("Spellbook Layouts")
                 .icon(icon).panel(panel).build();
             clientToolbar.addNavigation(navigationButton);
             panel.showBook(currentBook, currentSpellNames);
         });
         redrawSpellbook();
+    }
+
+    private BufferedImage createFallbackNavigationIcon()
+    {
+        BufferedImage icon = new BufferedImage(NAVIGATION_ICON_SIZE, NAVIGATION_ICON_SIZE, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D graphics = icon.createGraphics();
+        graphics.setColor(new java.awt.Color(110, 75, 170));
+        graphics.fillRoundRect(3, 2, 18, 20, 4, 4);
+        graphics.setColor(new java.awt.Color(235, 215, 160));
+        graphics.drawLine(7, 8, 17, 8);
+        graphics.drawLine(7, 12, 17, 12);
+        graphics.drawLine(7, 16, 17, 16);
+        graphics.dispose();
+        return icon;
     }
 
     @Override
@@ -254,17 +269,13 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
             spellNames.put(spellId, spell.getStringValue(ParamID.SPELL_NAME));
             int widgetId = spell.getIntValue(ParamID.SPELL_BUTTON);
             int iconId = SpellIconIds.getIconId(widgetId);
+            if (iconId < 0)
+            {
+                iconId = SpellIconIds.getWidgetSpriteId(client.getWidget(widgetId));
+            }
             if (iconId >= 0)
             {
                 spellSprites.put(spellId, iconId);
-            }
-            else
-            {
-                Widget widget = client.getWidget(widgetId);
-                if (widget != null && widget.getSpriteId() > 0)
-                {
-                    spellSprites.put(spellId, widget.getSpriteId());
-                }
             }
         }
 

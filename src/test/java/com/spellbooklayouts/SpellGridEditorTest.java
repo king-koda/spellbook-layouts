@@ -19,6 +19,8 @@ public class SpellGridEditorTest
             List<Integer> toggled = new ArrayList<>();
             SpellGridEditor editor = createEditor((source, target) -> {}, toggled::add, spell -> {});
             press(editor, 12, 12, MouseEvent.BUTTON3);
+            editor.dispatchEvent(new MouseEvent(editor, MouseEvent.MOUSE_RELEASED, 0,
+                0, 12, 12, 1, false, MouseEvent.BUTTON3));
 
             assertEquals(Collections.singletonList(1), toggled);
         });
@@ -37,6 +39,24 @@ public class SpellGridEditorTest
                 MouseEvent.BUTTON1_DOWN_MASK, 50, 12, 0, false, MouseEvent.NOBUTTON));
             editor.dispatchEvent(new MouseEvent(editor, MouseEvent.MOUSE_RELEASED, 0,
                 0, 50, 12, 1, false, MouseEvent.BUTTON1));
+
+            assertEquals(Collections.singletonList("1 to 2"), moves);
+        });
+    }
+
+    @Test
+    public void rightClickDraggingMovesBetweenSpellTiles() throws Exception
+    {
+        SwingUtilities.invokeAndWait(() ->
+        {
+            List<String> moves = new ArrayList<>();
+            SpellGridEditor editor = createEditor((source, target) -> moves.add(source + " to " + target),
+                spell -> {}, spell -> {});
+            press(editor, 12, 12, MouseEvent.BUTTON3);
+            editor.dispatchEvent(new MouseEvent(editor, MouseEvent.MOUSE_DRAGGED, 0,
+                MouseEvent.BUTTON3_DOWN_MASK, 50, 12, 0, false, MouseEvent.NOBUTTON));
+            editor.dispatchEvent(new MouseEvent(editor, MouseEvent.MOUSE_RELEASED, 0,
+                0, 50, 12, 1, false, MouseEvent.BUTTON3));
 
             assertEquals(Collections.singletonList("1 to 2"), moves);
         });

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.runelite.api.SpriteID;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.widgets.Widget;
 
 final class SpellIconIds
 {
@@ -55,6 +56,44 @@ final class SpellIconIds
     static int getIconId(int widgetId)
     {
         return ICONS_BY_WIDGET.getOrDefault(widgetId, -1);
+    }
+
+    static int getWidgetSpriteId(Widget spellWidget)
+    {
+        if (spellWidget == null)
+        {
+            return -1;
+        }
+
+        int spriteId = spellWidget.getSpriteId();
+        if (spriteId > 0)
+        {
+            return spriteId;
+        }
+
+        int staticSpriteId = findChildSpriteId(spellWidget.getStaticChildren());
+        if (staticSpriteId > 0)
+        {
+            return staticSpriteId;
+        }
+        return findChildSpriteId(spellWidget.getDynamicChildren());
+    }
+
+    private static int findChildSpriteId(Widget[] childWidgets)
+    {
+        if (childWidgets == null)
+        {
+            return -1;
+        }
+        for (Widget childWidget : childWidgets)
+        {
+            int spriteId = getWidgetSpriteId(childWidget);
+            if (spriteId > 0)
+            {
+                return spriteId;
+            }
+        }
+        return -1;
     }
 
     private static Map<Integer, Integer> createIconIds()
