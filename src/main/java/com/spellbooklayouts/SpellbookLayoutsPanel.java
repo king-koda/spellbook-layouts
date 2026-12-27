@@ -150,6 +150,8 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellbookSection.add(spellbookViews, BorderLayout.CENTER);
 
         JPanel spellControls = new JPanel(new GridLayout(1, 1));
+        spellbookInstructions.setHorizontalAlignment(SwingConstants.CENTER);
+        spellbookInstructions.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 8));
         spellControls.add(spellbookInstructions);
         spellbookSection.add(spellControls, BorderLayout.SOUTH);
         add(spellbookSection, BorderLayout.CENTER);
@@ -220,8 +222,8 @@ final class SpellbookLayoutsPanel extends PluginPanel
         libraryTab.setSelected(isLibrarySelected);
         spellbookCards.show(spellbookViews, isLibrarySelected ? "library" : "layout");
         spellbookInstructions.setText(isLibrarySelected
-            ? "<html>Click a spell to add</html>"
-            : "<html>Click and hold to move or swap<br>Right-click to hide<br>Scroll to resize</html>");
+            ? "<html><center>Click a spell to add</center></html>"
+            : "<html><center>Click and hold to move or swap<br>Right-click to hide<br>Scroll to resize</center></html>");
         refreshSpellSize();
     }
 
