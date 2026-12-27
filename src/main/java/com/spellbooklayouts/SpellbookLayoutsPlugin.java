@@ -60,6 +60,10 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     private static final String CONFIG_GROUP = "spellbooklayouts";
     private static final String LAYOUTS_KEY = "layouts";
     private static final int NAVIGATION_ICON_SIZE = 24;
+    private static final Set<Integer> SPELLBOOK_TAB_WIDGET_IDS = Set.of(
+        InterfaceID.Toplevel.STONE6,
+        InterfaceID.ToplevelOsrsStretch.STONE6,
+        InterfaceID.ToplevelPreEoc.ICON6);
     private static final Type LAYOUTS_TYPE = new TypeToken<Map<Integer, BookLayouts>>() {}.getType();
 
     @Inject private Client client;
@@ -381,7 +385,7 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     @Subscribe
     public void onMenuEntryAdded(MenuEntryAdded event)
     {
-        int spellbook = currentBook;
+        int spellbook = currentBook >= 0 ? currentBook : getCurrentSpellbookId();
         if (!isRunning || spellbook < 0 || !isSpellWidgetMenuEntry(event)
             || hasSpellbookLayoutsMenuEntry())
         {
@@ -417,19 +421,35 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     {
         MenuEntry menuEntry = event.getMenuEntry();
         Widget menuWidget = menuEntry.getWidget();
-        if (menuWidget != null && currentSpellWidgetIds.contains(menuWidget.getId()))
+        if (menuWidget != null && isSpellbookMenuWidgetId(menuWidget.getId()))
         {
             return true;
         }
 
         int parentWidgetId = event.getActionParam1();
-        if (currentSpellWidgetIds.contains(parentWidgetId))
+        if (isSpellbookMenuWidgetId(parentWidgetId) || currentSpellWidgetIds.contains(parentWidgetId))
         {
             return true;
         }
 
         int childWidgetId = (parentWidgetId & 0xffff0000) | (event.getActionParam0() & 0xffff);
-        return currentSpellWidgetIds.contains(childWidgetId);
+        return isSpellbookMenuWidgetId(childWidgetId) || currentSpellWidgetIds.contains(childWidgetId);
+    }
+
+    static boolean isSpellbookMenuWidgetId(int widgetId)
+    {
+        return widgetId >>> 16 == InterfaceID.MAGIC_SPELLBOOK
+            || SPELLBOOK_TAB_WIDGET_IDS.contains(widgetId);
+    }
+
+    private int getCurrentSpellbookId()
+    {
+        EnumComposition spellbooks = client.getEnum(EnumID.SPELLBOOKS_SUB);
+        if (spellbooks == null)
+        {
+            return -1;
+        }
+        return spellbooks.getIntValue(client.getVarbitValue(VarbitID.SPELLBOOK_SUBLIST));
     }
 
     private boolean hasSpellbookLayoutsMenuEntry()

@@ -74,16 +74,9 @@ final class SpellbookLayoutsPanel extends PluginPanel
         JPanel layoutPicker = new JPanel(new BorderLayout(6, 0));
         layoutPicker.add(new JLabel("Current:"), BorderLayout.WEST);
         layoutPicker.add(layouts, BorderLayout.CENTER);
-        JButton newLayout = new JButton("New");
-        newLayout.addActionListener(event -> createLayout(false));
-        layoutPicker.add(newLayout, BorderLayout.EAST);
         layoutSection.add(layoutPicker, BorderLayout.NORTH);
         JPanel layoutActions = new JPanel(new GridLayout(1, 3, 4, 0));
         addButton(layoutActions, "Apply", this::applyLayout);
-        JButton useDefault = new JButton("Default");
-        useDefault.setToolTipText("Restore the native spell order for this spellbook.");
-        useDefault.addActionListener(event -> useDefaultLayout());
-        layoutActions.add(useDefault);
         JButton manage = new JButton("Manage");
         manage.addActionListener(event ->
         {
@@ -94,6 +87,9 @@ final class SpellbookLayoutsPanel extends PluginPanel
             menu.show(manage, 0, manage.getHeight());
         });
         layoutActions.add(manage);
+        JButton newLayout = new JButton("New");
+        newLayout.addActionListener(event -> createLayout(false));
+        layoutActions.add(newLayout);
         layoutSection.add(layoutActions, BorderLayout.CENTER);
         header.add(layoutSection);
 
@@ -517,17 +513,6 @@ final class SpellbookLayoutsPanel extends PluginPanel
             return;
         }
         plugin.getBookLayouts(book).activeLayoutIndex = layouts.getSelectedIndex();
-        plugin.saveLayouts();
-        refreshSpells();
-    }
-
-    private void useDefaultLayout()
-    {
-        if (book < 0)
-        {
-            return;
-        }
-        plugin.getBookLayouts(book).activeLayoutIndex = -1;
         plugin.saveLayouts();
         refreshSpells();
     }
