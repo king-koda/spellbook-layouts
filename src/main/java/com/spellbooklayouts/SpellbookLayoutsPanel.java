@@ -222,8 +222,9 @@ final class SpellbookLayoutsPanel extends PluginPanel
         libraryTab.setSelected(isLibrarySelected);
         spellbookCards.show(spellbookViews, isLibrarySelected ? "library" : "layout");
         spellbookInstructions.setText(isLibrarySelected
-            ? "<html><center>Click a spell to add</center></html>"
-            : "<html><center>Click and hold to move or swap<br>Right-click to hide<br>Scroll to resize</center></html>");
+            ? "<html><center>&bull;&nbsp;&nbsp;Click a spell to add</center></html>"
+            : "<html><center>&bull;&nbsp;&nbsp;Click and hold to move or swap<br>"
+                + "&bull;&nbsp;&nbsp;Right-click to hide<br>&bull;&nbsp;&nbsp;Scroll to resize</center></html>");
         refreshSpellSize();
     }
 
