@@ -310,17 +310,28 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         gridRevision++;
         restoreWidgetGeometry();
         restoreHiddenWidgets();
-        if (currentBook != book || !currentSpellNames.equals(spellNames))
+        boolean hasSpellbookChanged = currentBook != book;
+        boolean haveSpellNamesChanged = !currentSpellNames.equals(spellNames);
+        boolean haveSpellIconsChanged = !currentSpellSprites.equals(spellSprites);
+        if (hasSpellbookChanged || haveSpellNamesChanged || haveSpellIconsChanged)
         {
             currentSpellNames = spellNames;
             currentSpellSprites = spellSprites;
             currentBook = book;
             SwingUtilities.invokeLater(() ->
             {
-                if (isRunning && currentBook == book && panel != null)
+                if (!isRunning || currentBook != book || panel == null)
+                {
+                    return;
+                }
+
+                if (hasSpellbookChanged || haveSpellNamesChanged)
                 {
                     panel.showBook(book, spellNames);
+                    return;
                 }
+
+                loadSpellIcons(book);
             });
         }
 

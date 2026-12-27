@@ -98,7 +98,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
         header.add(layoutSection);
 
         JPanel hotkeySection = createSection("Hotkey");
-        hotkeyButton.setToolTipText("Click, then press a key combination. Escape clears the hotkey.");
+        hotkeyButton.setToolTipText("Click, then press a key combination. Escape (ESC) clears the hotkey.");
         hotkeyButton.setPreferredSize(new Dimension(220, 54));
         hotkeyButton.setMinimumSize(new Dimension(0, 54));
         hotkeyButton.addActionListener(event -> beginHotkeyCapture());
@@ -117,10 +117,10 @@ final class SpellbookLayoutsPanel extends PluginPanel
         JPanel layoutEditor = new JPanel();
         layoutEditor.setLayout(new BoxLayout(layoutEditor, BoxLayout.Y_AXIS));
         JScrollPane layoutScrollPane = new JScrollPane(spellGrid);
-        layoutScrollPane.setPreferredSize(new Dimension(220, 360));
-        layoutScrollPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 360));
+        layoutScrollPane.setPreferredSize(new Dimension(220, 330));
+        layoutScrollPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
         layoutEditor.add(layoutScrollPane);
-        JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         addButton(layoutFooter, "Clear all", this::clearAllSpells);
         layoutEditor.add(layoutFooter);
         JPanel libraryEditor = new JPanel(new BorderLayout(0, 4));
@@ -320,11 +320,11 @@ final class SpellbookLayoutsPanel extends PluginPanel
         {
             if (layout == null || layout.hotkeyCode == 0)
             {
-                setHotkeyButtonText("Hotkey: None", "Click to set · Escape clears");
+                setHotkeyButtonText("Hotkey: None", "Click to set · ESC to clear");
             }
             else
             {
-                setHotkeyButtonText("Hotkey: " + layout.getHotkey(), "Click to change · Escape clears");
+                setHotkeyButtonText("Hotkey: " + layout.getHotkey(), "Click to change · ESC to clear");
             }
         }
         hotkeyButton.setEnabled(layout != null);
@@ -632,7 +632,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
             return;
         }
         isCapturingHotkey = true;
-        setHotkeyButtonText("Press a key combination", "Escape clears");
+        setHotkeyButtonText("Press a key combination", "ESC to clear");
         hotkeyButton.requestFocusInWindow();
     }
 
