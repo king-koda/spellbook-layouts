@@ -51,8 +51,7 @@ import net.runelite.client.util.ImageUtil;
     name = "Spellbook Layouts",
     description = "Create spellbook layouts and switch between them with hotkeys",
     tags = {"spellbook", "spells", "layouts"},
-    conflicts = {"Spellbook"},
-    enabledByDefault = false
+    conflicts = {"Spellbook"}
 )
 public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
 {
