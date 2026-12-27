@@ -3,35 +3,41 @@ package com.spellbooklayouts;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
-import java.awt.event.KeyEvent;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.inject.Inject;
-import javax.swing.SwingUtilities;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.LinkedHashMap;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
-import net.runelite.api.GameState;
 import net.runelite.api.EnumID;
-import net.runelite.api.gameval.VarbitID;
-import net.runelite.client.events.ProfileChanged;
+import net.runelite.api.GameState;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.Menu;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.ParamID;
+import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.ScriptCallbackEvent;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetPositionMode;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.input.KeyListener;
 import net.runelite.client.input.KeyManager;
@@ -72,6 +78,8 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     private volatile boolean isRunning;
     private volatile Map<Integer, SpellbookLayout> activeLayouts = Collections.emptyMap();
     private volatile List<HotkeyBinding> hotkeyBindings = Collections.emptyList();
+    private volatile Map<Integer, List<String>> layoutNamesByBook = Collections.emptyMap();
+    private volatile Set<Integer> currentSpellWidgetIds = Collections.emptySet();
     private int pressedKey;
     private final List<Widget> hiddenWidgets = new ArrayList<>();
     private final List<WidgetGeometry> positionedWidgets = new ArrayList<>();
@@ -130,6 +138,8 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         keyManager.unregisterKeyListener(this);
         activeLayouts = Collections.emptyMap();
         hotkeyBindings = Collections.emptyList();
+        layoutNamesByBook = Collections.emptyMap();
+        currentSpellWidgetIds = Collections.emptySet();
         currentBook = -1;
         currentSpellNames = Collections.emptyMap();
         currentSpellSprites = Collections.emptyMap();
@@ -187,7 +197,16 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
 
     BookLayouts getBookLayouts(int book)
     {
-        return layoutsByBook.computeIfAbsent(book, ignored -> new BookLayouts());
+        BookLayouts bookLayouts = layoutsByBook.get(book);
+        if (bookLayouts != null)
+        {
+            return bookLayouts;
+        }
+
+        BookLayouts newBookLayouts = new BookLayouts();
+        layoutsByBook.put(book, newBookLayouts);
+        publishLayouts();
+        return newBookLayouts;
     }
 
     int getCurrentBook()
@@ -206,8 +225,21 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     {
         Map<Integer, SpellbookLayout> publishedLayouts = new HashMap<>();
         List<HotkeyBinding> publishedBindings = new ArrayList<>();
+        Map<Integer, List<String>> publishedLayoutNames = new HashMap<>();
         layoutsByBook.forEach((book, bookLayouts) ->
         {
+            List<String> layoutNames = new ArrayList<>();
+            for (int index = 0; index < bookLayouts.layouts.size(); index++)
+            {
+                SpellbookLayout layout = bookLayouts.layouts.get(index);
+                layoutNames.add(layout.name);
+                if (layout.hotkeyCode != 0)
+                {
+                    publishedBindings.add(new HotkeyBinding(book, index, layout.getHotkey()));
+                }
+            }
+            publishedLayoutNames.put(book, Collections.unmodifiableList(layoutNames));
+
             SpellbookLayout activeLayout = bookLayouts.getActiveLayout();
             if (activeLayout != null)
             {
@@ -215,17 +247,10 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
                 snapshot.hiddenSpellIds.addAll(activeLayout.hiddenSpellIds);
                 publishedLayouts.put(book, snapshot);
             }
-            for (int index = 0; index < bookLayouts.layouts.size(); index++)
-            {
-                SpellbookLayout layout = bookLayouts.layouts.get(index);
-                if (layout.hotkeyCode != 0)
-                {
-                    publishedBindings.add(new HotkeyBinding(book, index, layout.getHotkey()));
-                }
-            }
         });
         activeLayouts = publishedLayouts;
         hotkeyBindings = publishedBindings;
+        layoutNamesByBook = publishedLayoutNames;
     }
 
     @Subscribe(priority = -100)
@@ -255,6 +280,7 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         Map<Integer, Integer> spellSprites = new HashMap<>();
         List<Integer> availableSpellIds = new ArrayList<>();
         Map<Integer, Integer> indexesBySpell = new HashMap<>();
+        Set<Integer> spellWidgetIds = new HashSet<>();
         for (int index = 0; index < spellCount; index++)
         {
             int spellIndex = spellIndexes[index];
@@ -268,6 +294,7 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
             indexesBySpell.put(spellId, spellIndex);
             spellNames.put(spellId, spell.getStringValue(ParamID.SPELL_NAME));
             int widgetId = spell.getIntValue(ParamID.SPELL_BUTTON);
+            spellWidgetIds.add(widgetId);
             int iconId = SpellIconIds.getIconId(widgetId);
             if (iconId < 0)
             {
@@ -279,6 +306,7 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
             }
         }
 
+        currentSpellWidgetIds = Collections.unmodifiableSet(spellWidgetIds);
         gridRevision++;
         restoreWidgetGeometry();
         restoreHiddenWidgets();
@@ -335,6 +363,105 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
             if (isRunning && revision == gridRevision && activeLayouts.get(book) == layout)
             {
                 positionSpellGrid(visibleSpells, layout, positions);
+            }
+        });
+    }
+
+    @Subscribe
+    public void onMenuEntryAdded(MenuEntryAdded event)
+    {
+        int spellbook = currentBook;
+        if (!isRunning || spellbook < 0 || !isSpellWidgetMenuEntry(event)
+            || hasSpellbookLayoutsMenuEntry())
+        {
+            return;
+        }
+
+        List<String> layoutNames = layoutNamesByBook.get(spellbook);
+        if (layoutNames == null || layoutNames.isEmpty())
+        {
+            return;
+        }
+
+        MenuEntry layoutsMenuEntry = client.getMenu().createMenuEntry(-1)
+            .setOption("Spellbook layouts")
+            .setType(MenuAction.RUNELITE);
+        Menu layoutsSubmenu = layoutsMenuEntry.createSubMenu();
+        layoutsSubmenu.createMenuEntry(-1)
+            .setOption("Default")
+            .setType(MenuAction.RUNELITE)
+            .onClick(menuEntry -> activateLayoutFromMenu(spellbook, -1));
+
+        for (int layoutIndex = 0; layoutIndex < layoutNames.size(); layoutIndex++)
+        {
+            int selectedLayoutIndex = layoutIndex;
+            layoutsSubmenu.createMenuEntry(-1)
+                .setOption(layoutNames.get(layoutIndex))
+                .setType(MenuAction.RUNELITE)
+                .onClick(menuEntry -> activateLayoutFromMenu(spellbook, selectedLayoutIndex));
+        }
+    }
+
+    private boolean isSpellWidgetMenuEntry(MenuEntryAdded event)
+    {
+        MenuEntry menuEntry = event.getMenuEntry();
+        Widget menuWidget = menuEntry.getWidget();
+        if (menuWidget != null && currentSpellWidgetIds.contains(menuWidget.getId()))
+        {
+            return true;
+        }
+
+        int parentWidgetId = event.getActionParam1();
+        if (currentSpellWidgetIds.contains(parentWidgetId))
+        {
+            return true;
+        }
+
+        int childWidgetId = (parentWidgetId & 0xffff0000) | (event.getActionParam0() & 0xffff);
+        return currentSpellWidgetIds.contains(childWidgetId);
+    }
+
+    private boolean hasSpellbookLayoutsMenuEntry()
+    {
+        for (MenuEntry menuEntry : client.getMenu().getMenuEntries())
+        {
+            if ("Spellbook layouts".equals(menuEntry.getOption()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void activateLayoutFromMenu(int spellbook, int layoutIndex)
+    {
+        if (!isRunning)
+        {
+            return;
+        }
+
+        SwingUtilities.invokeLater(() ->
+        {
+            if (!isRunning || layoutIndex < -1)
+            {
+                return;
+            }
+
+            BookLayouts bookLayouts = getBookLayouts(spellbook);
+            if (layoutIndex >= bookLayouts.layouts.size())
+            {
+                return;
+            }
+
+            bookLayouts.activeLayoutIndex = layoutIndex;
+            saveLayouts();
+            if (panel != null)
+            {
+                panel.refresh();
+                if (layoutIndex >= 0)
+                {
+                    panel.selectLayout(layoutIndex);
+                }
             }
         });
     }
