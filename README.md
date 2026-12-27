@@ -9,21 +9,22 @@ an optional hotkey to each layout to activate it while using that spellbook.
    while using it, since both control the same spell grid.
 2. Open the spellbook you want to configure, then open the Spellbook Layouts
    sidebar.
-3. Select **New** and name the layout. Drag icons to any empty grid cell in
-   **Layout**. Dropping onto another spell swaps them when both fit. Empty cells
-   remain empty. Right-click an icon to disable it.
-4. Select **Clear all** below the grid to start over. Confirm the action, then
-   use **Add spells** and search the **Library** to add spells individually.
-   **Add all** restores every available spell.
+3. Select **New** and name the layout. Use **Current** to choose a layout,
+   **Apply** to activate it, **Default** to restore the native spell order,
+   or **Manage** to rename, duplicate, or delete layouts.
+4. In **Spellbook**, use **Layout** to edit the visible grid. Right-click and
+   drag spells to move or swap them; right-click without dragging to hide one.
+   Select **Clear all** below the grid to empty the layout, then use **Add** to
+   open **Library** and add spells one at a time. **Add all** restores every
+   available spell.
 5. Click a spell and scroll up or down to resize it in the active spellbook
    layout. You can also use **Spell size (%)**. Larger spells need empty space.
-6. Select **Apply** to activate the layout. Edits to the active layout appear
-   immediately.
-7. Select **Set hotkey** and press the desired key combination. Hotkeys activate
-   their assigned layout for the current spellbook.
+6. Select the **Hotkey** button and press the desired key combination. Press
+   **Escape** while capturing to clear it. Hotkeys activate their assigned
+   layout for the current spellbook.
 
-Use **Manage** and **Duplicate** to make variations, such as a combat layout with teleports
-hidden. **Default** restores the native layout for the current spellbook.
+Edits to the active layout appear immediately. Use **Manage** to make
+variations, such as a combat layout with teleports hidden.
 Layouts and hotkeys are saved in the RuneLite configuration profile.
 
 Live spell resizing is included for review despite Jagex guidance prohibiting

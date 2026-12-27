@@ -1,29 +1,36 @@
 package com.spellbooklayouts;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.CardLayout;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
-import javax.swing.JTabbedPane;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.JToggleButton;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import net.runelite.client.config.Keybind;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.util.ImageUtil;
 
 final class SpellbookLayoutsPanel extends PluginPanel
 {
@@ -31,16 +38,22 @@ final class SpellbookLayoutsPanel extends PluginPanel
     private final JComboBox<String> layouts = new JComboBox<>();
     private final SpellGridEditor spellGrid;
     private final SpellGridEditor spellLibrary;
-    private final JTabbedPane editorTabs = new JTabbedPane();
+    private final CardLayout spellbookCards = new CardLayout();
+    private final JPanel spellbookViews = new JPanel(spellbookCards);
+    private final JToggleButton layoutTab = new JToggleButton("Layout");
+    private final JToggleButton libraryTab = new JToggleButton("Library");
     private final JTextField librarySearch = new JTextField();
     private final JLabel status = new JLabel("Open a spellbook to get started");
     private final JComboBox<Integer> spellSize = new JComboBox<>(new Integer[] {75, 100, 125, 150, 200});
     private final JLabel sizeWarning = new JLabel(" ");
-    private final JLabel hotkey = new JLabel("Hotkey: None");
+    private final JButton hotkeyButton = new JButton("Hotkey: None");
+    private final JLabel dragInstructions = new JLabel("Right-click to drag");
+    private final JLabel resizeInstructions = new JLabel("Scroll to resize");
     private int book = -1;
     private Map<Integer, String> spellNames = Collections.emptyMap();
     private List<Integer> displayedSpellIds = new ArrayList<>();
     private boolean isRefreshing;
+    private boolean isCapturingHotkey;
 
     SpellbookLayoutsPanel(SpellbookLayoutsPlugin plugin)
     {
@@ -53,17 +66,24 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellLibrary.setEmptyMessage("No matching spells");
         setLayout(new BorderLayout(0, 8));
 
-        JPanel header = new JPanel(new GridLayout(0, 1, 0, 4));
-        header.add(status);
-        JPanel layoutPicker = new JPanel(new BorderLayout(3, 0));
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.add(createPluginTitle());
+
+        JPanel layoutSection = createSection("Layout");
+        JPanel layoutPicker = new JPanel(new BorderLayout(6, 0));
+        layoutPicker.add(new JLabel("Current"), BorderLayout.WEST);
         layoutPicker.add(layouts, BorderLayout.CENTER);
         JButton newLayout = new JButton("New");
         newLayout.addActionListener(event -> createLayout(false));
         layoutPicker.add(newLayout, BorderLayout.EAST);
-        header.add(layoutPicker);
-        JPanel layoutActions = new JPanel(new GridLayout(1, 3, 3, 3));
+        layoutSection.add(layoutPicker, BorderLayout.NORTH);
+        JPanel layoutActions = new JPanel(new GridLayout(1, 3, 4, 0));
         addButton(layoutActions, "Apply", this::applyLayout);
-        addButton(layoutActions, "Default", this::useDefaultLayout);
+        JButton useDefault = new JButton("Default");
+        useDefault.setToolTipText("Restore the native spell order for this spellbook.");
+        useDefault.addActionListener(event -> useDefaultLayout());
+        layoutActions.add(useDefault);
         JButton manage = new JButton("Manage");
         manage.addActionListener(event ->
         {
@@ -74,20 +94,28 @@ final class SpellbookLayoutsPanel extends PluginPanel
             menu.show(manage, 0, manage.getHeight());
         });
         layoutActions.add(manage);
-        header.add(layoutActions);
-        header.add(hotkey);
-        JPanel hotkeyActions = new JPanel(new GridLayout(1, 2, 3, 3));
-        addButton(hotkeyActions, "Set hotkey", this::setHotkey);
-        addButton(hotkeyActions, "Remove hotkey", this::clearHotkey);
-        header.add(hotkeyActions);
+        layoutSection.add(layoutActions, BorderLayout.CENTER);
+        layoutSection.add(status, BorderLayout.SOUTH);
+        header.add(layoutSection);
+
+        JPanel hotkeySection = createSection("Hotkey");
+        hotkeyButton.setToolTipText("Click, then press a key combination. Escape clears the hotkey.");
+        hotkeyButton.addActionListener(event -> beginHotkeyCapture());
+        hotkeyButton.addKeyListener(new KeyAdapter()
+        {
+            @Override
+            public void keyPressed(KeyEvent event)
+            {
+                captureHotkey(event);
+            }
+        });
+        hotkeySection.add(hotkeyButton, BorderLayout.CENTER);
+        header.add(hotkeySection);
         add(header, BorderLayout.NORTH);
 
         JPanel layoutEditor = new JPanel(new BorderLayout(0, 4));
-        JPanel layoutTools = new JPanel(new GridLayout(1, 1, 3, 3));
-        addButton(layoutTools, "Add spells", () -> editorTabs.setSelectedIndex(1));
-        layoutEditor.add(layoutTools, BorderLayout.NORTH);
         layoutEditor.add(new JScrollPane(spellGrid), BorderLayout.CENTER);
-        JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel layoutFooter = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         addButton(layoutFooter, "Clear all", this::clearAllSpells);
         layoutEditor.add(layoutFooter, BorderLayout.SOUTH);
         JPanel libraryEditor = new JPanel(new BorderLayout(0, 4));
@@ -95,13 +123,45 @@ final class SpellbookLayoutsPanel extends PluginPanel
         librarySearch.putClientProperty("JTextField.placeholderText", "Search spells");
         libraryEditor.add(librarySearch, BorderLayout.NORTH);
         libraryEditor.add(new JScrollPane(spellLibrary), BorderLayout.CENTER);
-        JPanel libraryTools = new JPanel(new GridLayout(1, 2, 3, 3));
+        JPanel libraryTools = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         addButton(libraryTools, "Add all", this::addAllSpells);
-        addButton(libraryTools, "Done", () -> editorTabs.setSelectedIndex(0));
         libraryEditor.add(libraryTools, BorderLayout.SOUTH);
-        editorTabs.addTab("Layout", layoutEditor);
-        editorTabs.addTab("Library", libraryEditor);
-        add(editorTabs, BorderLayout.CENTER);
+        spellbookViews.add(layoutEditor, "layout");
+        spellbookViews.add(libraryEditor, "library");
+
+        JPanel spellbookSection = createSection("Spellbook");
+        JPanel editorHeader = new JPanel(new BorderLayout(4, 0));
+        JPanel editorTabs = new JPanel(new GridLayout(1, 2, 3, 0));
+        ButtonGroup editorTabGroup = new ButtonGroup();
+        editorTabGroup.add(layoutTab);
+        editorTabGroup.add(libraryTab);
+        editorTabs.add(layoutTab);
+        editorTabs.add(libraryTab);
+        JButton addSpells = new JButton("Add");
+        addSpells.setToolTipText("Open the Library to add spells one at a time.");
+        addSpells.addActionListener(event -> setEditorTab(1));
+        editorHeader.add(editorTabs, BorderLayout.CENTER);
+        editorHeader.add(addSpells, BorderLayout.EAST);
+        spellbookSection.add(editorHeader, BorderLayout.NORTH);
+        spellbookSection.add(spellbookViews, BorderLayout.CENTER);
+
+        JPanel spellControls = new JPanel(new GridLayout(0, 1, 0, 3));
+        JPanel sizeControl = new JPanel(new GridLayout(1, 2, 3, 3));
+        sizeControl.add(new JLabel("Spell size %"));
+        spellSize.setToolTipText("Sets this spell's size in the active spellbook layout.");
+        sizeControl.add(spellSize);
+        spellControls.add(sizeControl);
+        spellControls.add(sizeWarning);
+        JPanel instructionRow = new JPanel(new BorderLayout());
+        instructionRow.add(dragInstructions, BorderLayout.WEST);
+        instructionRow.add(resizeInstructions, BorderLayout.EAST);
+        spellControls.add(instructionRow);
+        spellbookSection.add(spellControls, BorderLayout.SOUTH);
+        add(spellbookSection, BorderLayout.CENTER);
+
+        layoutTab.addActionListener(event -> setEditorTab(0));
+        libraryTab.addActionListener(event -> setEditorTab(1));
+        setEditorTab(0);
         librarySearch.getDocument().addDocumentListener(new DocumentListener()
         {
             @Override
@@ -122,27 +182,51 @@ final class SpellbookLayoutsPanel extends PluginPanel
                 refreshSpells();
             }
         });
-        JPanel spellControls = new JPanel(new GridLayout(0, 1, 0, 4));
-        JPanel sizeControl = new JPanel(new GridLayout(1, 2, 3, 3));
-        sizeControl.add(new JLabel("Spell size (%)"));
-        spellSize.setToolTipText("Sets this spell's size in the active spellbook layout.");
-        sizeControl.add(spellSize);
-        spellControls.add(sizeControl);
-        spellControls.add(sizeWarning);
-        JLabel instructions = new JLabel("Right-click to drag · Scroll to resize");
-        spellControls.add(instructions);
-        editorTabs.addChangeListener(event -> instructions.setText(editorTabs.getSelectedIndex() == 0
-            ? "Right-click to drag · Scroll to resize" : "Click a spell to add it"));
-        add(spellControls, BorderLayout.SOUTH);
         spellSize.addActionListener(event -> updateSpellSize());
-        editorTabs.addChangeListener(event -> refreshSpellSize());
         layouts.addActionListener(event ->
         {
             if (!isRefreshing)
             {
+                isCapturingHotkey = false;
                 refreshSpells();
             }
         });
+    }
+
+    private JPanel createPluginTitle()
+    {
+        BufferedImage icon = ImageUtil.loadImageResource(
+            SpellbookLayoutsPanel.class,
+            "/com/spellbooklayouts/icon.png");
+        JPanel title = new JPanel(new BorderLayout(8, 0));
+        if (icon != null)
+        {
+            title.add(new JLabel(new ImageIcon(icon)), BorderLayout.WEST);
+            title.add(new JLabel(new ImageIcon(icon)), BorderLayout.EAST);
+        }
+        JLabel titleText = new JLabel("Spellbook Layouts", SwingConstants.CENTER);
+        titleText.setFont(titleText.getFont().deriveFont(java.awt.Font.BOLD));
+        title.add(titleText, BorderLayout.CENTER);
+        title.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+        return title;
+    }
+
+    private JPanel createSection(String title)
+    {
+        JPanel section = new JPanel(new BorderLayout(4, 4));
+        section.setBorder(BorderFactory.createTitledBorder(title));
+        return section;
+    }
+
+    private void setEditorTab(int tabIndex)
+    {
+        boolean isLibrarySelected = tabIndex == 1;
+        layoutTab.setSelected(!isLibrarySelected);
+        libraryTab.setSelected(isLibrarySelected);
+        spellbookCards.show(spellbookViews, isLibrarySelected ? "library" : "layout");
+        dragInstructions.setText(isLibrarySelected ? "Click a spell to add" : "Right-click to drag");
+        resizeInstructions.setText(isLibrarySelected ? "" : "Scroll to resize");
+        refreshSpellSize();
     }
 
     private void addButton(JPanel parent, String name, Runnable action)
@@ -232,13 +316,18 @@ final class SpellbookLayoutsPanel extends PluginPanel
         }
         List<Integer> librarySpellIds = new ArrayList<>();
         SpellbookLayout layout = getSelectedLayout();
-        hotkey.setText(layout == null || layout.hotkeyCode == 0 ? "Hotkey: None" : "Hotkey: " + layout.getHotkey());
+        if (!isCapturingHotkey)
+        {
+            hotkeyButton.setText(layout == null || layout.hotkeyCode == 0
+                ? "Hotkey: None · Click to set"
+                : "Hotkey: " + layout.getHotkey() + " · Click to change");
+        }
         if (layout == null)
         {
             spellGrid.showSpells(Collections.emptyList(), spellNames, Collections.emptySet());
             spellLibrary.showSpells(Collections.emptyList(), spellNames, Collections.emptySet());
-            editorTabs.setTitleAt(0, "Layout");
-            editorTabs.setTitleAt(1, "Library");
+            layoutTab.setText("Layout");
+            libraryTab.setText("Library");
             refreshSpellSize();
             return;
         }
@@ -278,8 +367,8 @@ final class SpellbookLayoutsPanel extends PluginPanel
         spellGrid.showPositionedSpells(displayedSpellIds, spellNames, layout.spellSizes, positions);
         refreshSpellSize();
         spellLibrary.showSpells(librarySpellIds, spellNames, Collections.emptySet());
-        editorTabs.setTitleAt(0, "Layout (" + displayedSpellIds.size() + ")");
-        editorTabs.setTitleAt(1, "Library (" + hiddenCount + ")");
+        layoutTab.setText("Layout (" + displayedSpellIds.size() + ")");
+        libraryTab.setText("Library (" + hiddenCount + ")");
     }
 
     private void refreshSpellSize()
@@ -288,7 +377,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
         Integer spellId = spellGrid.getSelectedSpell();
         boolean wasRefreshing = isRefreshing;
         isRefreshing = true;
-        spellSize.setEnabled(editorTabs.getSelectedIndex() == 0 && layout != null
+        spellSize.setEnabled(!libraryTab.isSelected() && layout != null
             && spellId != null && displayedSpellIds.contains(spellId));
         if (spellSize.isEnabled())
         {
@@ -499,7 +588,7 @@ final class SpellbookLayoutsPanel extends PluginPanel
         layout.hideAllSpells(new ArrayList<>(spellNames.keySet()));
         plugin.saveLayouts();
         refreshSpells();
-        editorTabs.setSelectedIndex(1);
+        setEditorTab(1);
     }
 
     private void addAllSpells()
@@ -527,64 +616,75 @@ final class SpellbookLayoutsPanel extends PluginPanel
         }
         plugin.saveLayouts();
         refreshSpells();
-        editorTabs.setSelectedIndex(0);
+        setEditorTab(0);
     }
 
-    private void setHotkey()
+    private void beginHotkeyCapture()
+    {
+        if (getSelectedLayout() == null)
+        {
+            return;
+        }
+        isCapturingHotkey = true;
+        hotkeyButton.setText("Press a key combination · Esc clears");
+        hotkeyButton.requestFocusInWindow();
+    }
+
+    private void captureHotkey(KeyEvent event)
+    {
+        if (!isCapturingHotkey)
+        {
+            return;
+        }
+
+        event.consume();
+        if (event.getKeyCode() == KeyEvent.VK_ESCAPE)
+        {
+            saveHotkey(null);
+            return;
+        }
+
+        if (Keybind.getModifierForKeyCode(event.getKeyCode()) != null)
+        {
+            return;
+        }
+
+        saveHotkey(new Keybind(event));
+    }
+
+    private void saveHotkey(Keybind hotkey)
     {
         SpellbookLayout layout = getSelectedLayout();
         if (layout == null)
         {
+            isCapturingHotkey = false;
+            refreshSpells();
             return;
         }
-        JTextField capture = new JTextField("Press a key combination");
-        Keybind[] capturedHotkey = new Keybind[1];
-        capture.addKeyListener(new KeyAdapter()
-        {
-            @Override
-            public void keyPressed(KeyEvent event)
-            {
-                if (Keybind.getModifierForKeyCode(event.getKeyCode()) == null)
-                {
-                    capturedHotkey[0] = new Keybind(event);
-                    capture.setText(capturedHotkey[0].toString());
-                }
-                event.consume();
-            }
 
-            @Override
-            public void keyTyped(KeyEvent event)
-            {
-                event.consume();
-            }
-        });
-        if (JOptionPane.showConfirmDialog(this, capture, "Set hotkey",
-            JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION || capturedHotkey[0] == null)
+        if (hotkey != null && isHotkeyAssignedToAnotherLayout(layout, hotkey))
         {
+            isCapturingHotkey = false;
+            JOptionPane.showMessageDialog(this, "This hotkey is already assigned in this spellbook.");
+            refreshSpells();
             return;
         }
+
+        layout.updateHotkey(hotkey);
+        isCapturingHotkey = false;
+        plugin.saveLayouts();
+        refreshSpells();
+    }
+
+    private boolean isHotkeyAssignedToAnotherLayout(SpellbookLayout selectedLayout, Keybind hotkey)
+    {
         for (SpellbookLayout other : plugin.getBookLayouts(book).layouts)
         {
-            if (other != layout && other.hotkeyCode != 0 && other.getHotkey().equals(capturedHotkey[0]))
+            if (other != selectedLayout && other.hotkeyCode != 0 && other.getHotkey().equals(hotkey))
             {
-                JOptionPane.showMessageDialog(this, "This hotkey is already assigned in this spellbook.");
-                return;
+                return true;
             }
         }
-        layout.updateHotkey(capturedHotkey[0]);
-        plugin.saveLayouts();
-        refreshSpells();
-    }
-
-    private void clearHotkey()
-    {
-        SpellbookLayout layout = getSelectedLayout();
-        if (layout == null)
-        {
-            return;
-        }
-        layout.updateHotkey(null);
-        plugin.saveLayouts();
-        refreshSpells();
+        return false;
     }
 }
