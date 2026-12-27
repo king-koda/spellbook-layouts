@@ -509,7 +509,27 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
     @Override
     public void keyPressed(KeyEvent event)
     {
-        if (!isRunning || client.getGameState() != GameState.LOGGED_IN || pressedKey == event.getKeyCode())
+        if (!isRunning || pressedKey == event.getKeyCode())
+        {
+            return;
+        }
+
+        HotkeyBinding matchedBinding = hotkeyBindings.stream()
+            .filter(binding -> binding.hotkey.matches(event))
+            .findFirst()
+            .orElse(null);
+        if (matchedBinding == null)
+        {
+            return;
+        }
+
+        pressedKey = event.getKeyCode();
+        clientThread.invokeLater(() -> activateHotkeyOnClientThread(matchedBinding));
+    }
+
+    private void activateHotkeyOnClientThread(HotkeyBinding binding)
+    {
+        if (!isRunning || client.getGameState() != GameState.LOGGED_IN)
         {
             return;
         }
@@ -517,37 +537,39 @@ public class SpellbookLayoutsPlugin extends Plugin implements KeyListener
         {
             return;
         }
+
         EnumComposition spellbooks = client.getEnum(EnumID.SPELLBOOKS_SUB);
         if (spellbooks == null)
         {
             return;
         }
-        int book = spellbooks.getIntValue(client.getVarbitValue(VarbitID.SPELLBOOK_SUBLIST));
-        for (HotkeyBinding binding : hotkeyBindings)
+        int currentSpellbook = spellbooks.getIntValue(client.getVarbitValue(VarbitID.SPELLBOOK_SUBLIST));
+        if (binding.book != currentSpellbook)
         {
-            if (binding.book == book && binding.hotkey.matches(event))
-            {
-                pressedKey = event.getKeyCode();
-                SwingUtilities.invokeLater(() ->
-                {
-                    if (!isRunning)
-                    {
-                        return;
-                    }
-                    BookLayouts bookLayouts = getBookLayouts(book);
-                    if (binding.layoutIndex >= bookLayouts.layouts.size())
-                    {
-                        return;
-                    }
-                    bookLayouts.activeLayoutIndex = binding.layoutIndex;
-                    saveLayouts();
-                    if (panel != null)
-                    {
-                        panel.refresh();
-                    }
-                });
-                return;
-            }
+            return;
+        }
+
+        SwingUtilities.invokeLater(() -> activateHotkeyOnSwingThread(binding));
+    }
+
+    private void activateHotkeyOnSwingThread(HotkeyBinding binding)
+    {
+        if (!isRunning)
+        {
+            return;
+        }
+
+        BookLayouts bookLayouts = getBookLayouts(binding.book);
+        if (binding.layoutIndex >= bookLayouts.layouts.size())
+        {
+            return;
+        }
+
+        bookLayouts.activeLayoutIndex = binding.layoutIndex;
+        saveLayouts();
+        if (panel != null)
+        {
+            panel.refresh();
         }
     }
 
